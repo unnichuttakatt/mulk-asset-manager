@@ -9,7 +9,13 @@ module.exports = async (req, res) => {
   const headers = { apikey: key };
   if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`; // older JWT-style anon keys
   try {
-    const r = await fetch(`${url}/rest/v1/assets?select=id&limit=1`, { headers });
+    // agent_state is a read-only lookup the public key may call; a dummy token just returns "unknown".
+    let r = await fetch(`${url}/rest/v1/rpc/agent_state`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_token: 'keepalive' }),
+    });
+    if (!r.ok) r = await fetch(`${url}/rest/v1/assets?select=id&limit=1`, { headers });
     res.status(r.ok ? 200 : 502).json({ ok: r.ok, status: r.status, at: new Date().toISOString() });
   } catch (e) {
     res.status(502).json({ ok: false, error: String((e && e.message) || e) });
